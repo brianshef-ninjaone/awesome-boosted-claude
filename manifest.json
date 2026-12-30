@@ -1,0 +1,65 @@
+{
+  "$comment": "Single source of truth for the ABC installer. Edit this file to add or remove plugins, MCP servers, or tools.",
+  "repo": "brianshef-ninjaone/awesome-boosted-claude",
+  "requirements": {
+    "nodeMin": "22.23.4",
+    "pythonMin": "3.12"
+  },
+  "marketplaces": [
+    { "name": "claude-plugins-official", "source": "anthropics/claude-plugins-official" },
+    { "name": "voltagent-subagents", "source": "VoltAgent/awesome-claude-code-subagents" },
+    { "name": "my-adhd-caveman", "source": "SteinsFu/my-adhd-caveman" },
+    { "name": "anthropic-agent-skills", "source": "anthropics/skills" },
+    { "name": "humanizer", "source": "blader/humanizer" },
+    { "name": "diagram-design", "source": "cathrynlavery/diagram-design" },
+    { "name": "impeccable", "source": "pbakaus/impeccable" },
+    { "name": "cc-marketplace", "source": "kenryu42/cc-marketplace" },
+    { "name": "last30days-skill", "source": "mvanhorn/last30days-skill" },
+    { "name": "rea", "source": "morluto/rea" },
+    { "name": "brag", "source": "latent-spaces/brag" },
+    { "name": "understand-anything", "source": "KnowifyLab/Understand-Anything" },
+    { "name": "ui-ux-pro-max-skill", "source": "nextlevelbuilder/ui-ux-pro-max-skill" }
+  ],
+  "plugins": [
+    { "id": "last30days@last30days-skill", "team": "research" },
+    { "id": "rea@rea", "team": "research" },
+    { "id": "impeccable@impeccable", "team": "design" },
+    { "id": "diagram-design@diagram-design", "team": "design" },
+    { "id": "frontend-design@claude-plugins-official", "team": "design" },
+    { "id": "brag@brag", "team": "design" },
+    { "id": "understand-anything@understand-anything", "team": "engineering" },
+    { "id": "ui-ux-pro-max@ui-ux-pro-max-skill", "team": "engineering" },
+    { "id": "superpowers@claude-plugins-official", "team": "engineering", "enabledByDefault": false },
+    { "id": "voltagent-core-dev@voltagent-subagents", "team": "engineering", "enabledByDefault": false },
+    { "id": "voltagent-dev-exp@voltagent-subagents", "team": "engineering", "enabledByDefault": false },
+    { "id": "voltagent-infra@voltagent-subagents", "team": "engineering", "enabledByDefault": false },
+    { "id": "voltagent-qa-sec@voltagent-subagents", "team": "engineering", "enabledByDefault": false },
+    { "id": "humanizer@humanizer", "team": "general" },
+    { "id": "example-skills@anthropic-agent-skills", "team": "general" },
+    { "id": "claude-md-management@claude-plugins-official", "team": "general" },
+    { "id": "my-adhd-caveman@my-adhd-caveman", "team": "general" },
+    { "id": "cc-safety-net@cc-marketplace", "team": "safety" }
+  ],
+  "mcpServers": [
+    { "name": "context7", "team": "research", "command": "npx", "args": ["-y", "@upstash/context7-mcp"], "needs": ["node"] },
+    { "name": "serena", "team": "engineering", "command": "serena", "args": ["start-mcp-server", "--context", "claude-code", "--project-from-cwd"], "needs": ["tool:serena-agent"] },
+    { "name": "aws-documentation", "team": "aws", "command": "uvx", "args": ["awslabs.aws-documentation-mcp-server@latest"], "needs": ["uv"] },
+    { "name": "aws-iac", "team": "aws", "command": "uvx", "args": ["awslabs.aws-iac-mcp-server@latest"], "needs": ["uv"] }
+  ],
+  "tools": [
+    { "name": "serena-agent", "team": "engineering", "manager": "uv", "check": "serena" },
+    { "name": "graphifyy", "team": "research", "manager": "uv", "check": "graphify", "postInstall": ["graphify", "install", "--platform", "claude"] }
+  ],
+  "settingsEnv": { "LAST30DAYS_AUTO_CAPTURE": "0" },
+  "optionalFeatures": {
+    "statusline": { "file": "assets/statusline-command.sh", "needs": ["bash", "jq"] },
+    "healHook": { "file": "assets/understand-anything-heal.sh", "needs": ["sh", "node"] }
+  },
+  "engineeringPluginsForRepos": [
+    "superpowers@claude-plugins-official",
+    "voltagent-core-dev@voltagent-subagents",
+    "voltagent-dev-exp@voltagent-subagents",
+    "voltagent-infra@voltagent-subagents",
+    "voltagent-qa-sec@voltagent-subagents"
+  ]
+}

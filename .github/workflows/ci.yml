@@ -1,0 +1,61 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 12 * * 1' # weekly: catches upstream plugin or CLI changes
+
+jobs:
+  checks:
+    name: checks (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate manifest.json
+        run: node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
+      - name: Syntax check installer
+        run: node --check install.mjs
+      - name: Dry run
+        run: node install.mjs install --dry-run
+      - name: ShellCheck install.sh
+        if: runner.os != 'Windows'
+        run: shellcheck install.sh
+      - name: Parse install.ps1
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/install.ps1", [ref]$null, [ref]$errors) | Out-Null
+          if ($errors) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }
+
+  end-to-end:
+    name: real install (${{ matrix.os }})
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run the bootstrap (macOS/Linux)
+        if: runner.os != 'Windows'
+        run: bash ./install.sh --yes
+      - name: Run the bootstrap (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./install.ps1 --yes
+      - name: Doctor
+        run: node install.mjs doctor
