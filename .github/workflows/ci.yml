@@ -27,8 +27,11 @@ jobs:
       - name: Dry run
         run: node install.mjs install --dry-run
       - name: ShellCheck install.sh
-        if: runner.os != 'Windows'
+        if: runner.os == 'Linux'
         run: shellcheck install.sh
+      - name: Syntax check install.sh
+        if: runner.os != 'Windows'
+        run: bash -n install.sh
       - name: Parse install.ps1
         if: runner.os == 'Windows'
         shell: pwsh
