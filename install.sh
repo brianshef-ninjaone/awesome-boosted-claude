@@ -105,4 +105,9 @@ else
   src_dir="$HOME_DIR"
 fi
 
+# When this script was piped in (curl | bash), stdin is the pipe. Give node the real terminal
+# if there is one, so installers that ask questions (like claude-mem's) can reach you.
+if [ ! -t 0 ] && { : </dev/tty; } 2>/dev/null; then
+  exec node "$src_dir/install.mjs" install "$@" </dev/tty
+fi
 exec node "$src_dir/install.mjs" install "$@"

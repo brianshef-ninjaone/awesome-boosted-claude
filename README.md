@@ -32,12 +32,22 @@ On macOS and Linux, pass options with `bash -s -- <options>`. On Windows, set `$
 | --- | --- |
 | `--yes` | Answer yes to every prompt, for unattended installs. |
 | `--dry-run` | Print every command without running anything. |
-| `--teams research,design,engineering,aws` | Install only the teams you list. General tools and the safety net always install. |
+| `--teams research,design,engineering,aws` | Install only the teams you list. The general productivity tools and the safety net always install. |
 | `--skip name,name` | Leave out specific plugins, MCP servers, or tools by name. |
 | `--statusline` | Install the status line (model, directory, branch, context used). Needs `jq`. |
 | `--heal-hook` | Register the understand-anything rebuild hook. Needs `sh`, which on Windows means Git for Windows. |
+| `--with claude-mem` | Also run claude-mem's own installer (see below). It is off by default. |
 
 Example: `curl -fsSL <url>/install.sh | bash -s -- --yes --teams research,design`
+
+### Installing claude-mem
+
+claude-mem records every prompt and tool call so Claude can search them in later sessions. That is a bigger decision than adding a skill, so the installer skips it unless you ask. Add `--with claude-mem` and it runs `npx claude-mem install` for you.
+
+- **At a terminal:** claude-mem's own installer asks its questions there and on a browser page it opens, such as which agents to connect and whether memory stays local or syncs to the cloud. The ABC installer doesn't answer for you. It also sets `CLAUDE_MEM_ONLINE_OPTIN=false`, so claude-mem never offers to send your email anywhere.
+- **With `--yes` or no terminal:** it runs `npx claude-mem install --setup defer`, which prepares the runtime and holds your choices until you open Claude Code and follow the setup link.
+
+Example: `curl -fsSL <url>/install.sh | bash -s -- --with claude-mem`
 
 ### Turning on the Engineering Team
 
@@ -66,7 +76,7 @@ I have tested the installer on macOS. On Linux and Windows, a continuous-integra
 
 ## How ABC is organized: skill teams
 
-I group tools by the kind of work I am doing, not by plugin name. Instead of remembering which skill does what, I say "Using The Research Team..." and Claude reaches for that team's members first. A team covers a kind of work, not everything installed, so many skills belong to no team on purpose.
+I group tools by the kind of work I am doing, not by plugin name. Instead of remembering which skill does what, I say "Using The Research Team..." and Claude reaches for that team's members first. A team covers a kind of work, not everything installed. The general productivity tools below are not a team. They are always on and I never call them up together.
 
 ### The Research Team
 
@@ -101,9 +111,22 @@ For writing, reviewing, and understanding code.
 | VoltAgent subagents | `VoltAgent/awesome-claude-code-subagents` | Four category plugins of specialist subagents: `voltagent-core-dev`, `voltagent-dev-exp`, `voltagent-infra`, and `voltagent-qa-sec`. |
 | understand-anything | `KnowifyLab/Understand-Anything` | Builds an interactive, searchable knowledge graph of a codebase, with dashboards, guided tours, diff analysis, domain extraction, and onboarding guides. |
 | ui-ux-pro-max | `nextlevelbuilder/ui-ux-pro-max-skill` | A searchable UI/UX design database: styles, palettes, font pairings, UX guidelines, chart types, and stack-specific guidance. It is design-flavored but sits on this team by my choice. |
+| mattpocock-skills | `mattpocock/skills` | Skills for test-driven development, bug diagnosis, prototyping, domain modeling, code review, and writing PR descriptions. |
 | context7 | MCP server | Shared with the Research Team. |
 
 Superpowers and the four VoltAgent plugins are installed at user scope but switched off there. They are switched on only in specific repositories.
+
+### General productivity
+
+Not a team. These are everyday tools that stay on in every session and that I use one at a time: writing, documentation, response style, and memory.
+
+| Tool | Source | What it does |
+| --- | --- | --- |
+| humanizer | `blader/humanizer` | Rewrites AI-sounding text so it reads like me without changing what it says. I use it before sending or publishing any document, email, or message. |
+| example-skills | `anthropics/skills` | Anthropic's reference skill pack: algorithmic art, brand guidelines, canvas design, document co-authoring, internal comms, an MCP server builder, a skill creator, a Slack GIF creator, a theme factory, a web artifacts builder, and a Playwright-based web app tester. |
+| claude-md-management | `claude-plugins-official` | Audits and improves `CLAUDE.md` files, and revises them with lessons from a session. |
+| my-adhd-caveman | `SteinsFu/my-adhd-caveman` | A response style that puts the action first, keeps steps numbered and terse, and cuts filler. It trades fewer output tokens for a shorter chat that the next turn has to re-read. |
+| claude-mem | `thedotmack/claude-mem` | Persistent memory across sessions. It records prompts and tool calls locally and lets Claude search them later. It is opt-in: add `--with claude-mem` to the install command. See "Installing claude-mem" below. |
 
 ## Scope levels and my decisions
 
@@ -117,15 +140,6 @@ Plugin settings resolve in layers, and the more specific layer wins.
 **I enable them only in specific work repositories**, each of which has a `settings.local.json` that sets all five plugins to `true`. One install, one inventory, and the Engineering Team loads only where there is engineering work.
 
 Everything else stays enabled globally.
-
-## Skills and plugins that belong to no team
-
-These are general-purpose, so I left them unassigned.
-
-- **humanizer** (`blader/humanizer`): Rewrites AI-sounding text so it reads like me without changing what it says. I use it before sending or publishing any document, email, or message post.
-- **example-skills** (`anthropics/skills`): Anthropic's reference skill pack. It adds algorithmic art, brand guidelines, canvas design, document co-authoring, internal comms, an MCP server builder, a skill creator, a Slack GIF creator, a theme factory, a web artifacts builder, and a Playwright-based web app tester.
-- **claude-md-management** (`claude-plugins-official`): Audits and improves `CLAUDE.md` files, and revises them with lessons from a session.
-- **my-adhd-caveman** (`SteinsFu/my-adhd-caveman`): A response-style skill that puts the action first, keeps steps numbered and terse, and cuts filler. It trades fewer output tokens for a shorter chat that the next turn has to re-read.
 
 ## Safety
 

@@ -31,6 +31,8 @@ const opt = (n) => {
   return i >= 0 ? rest[i + 1] : undefined;
 };
 const dryRun = flag('dry-run');
+const withExtras = new Set((opt('with') || '').split(',').map((x) => x.trim()).filter(Boolean));
+const unattended = flag('yes') || !process.stdin.isTTY;
 const alwaysTeams = new Set(['general', 'safety']);
 const teams = opt('teams') ? new Set(opt('teams').split(',').map((s) => s.trim())) : null;
 const skip = new Set((opt('skip') || '').split(',').filter(Boolean));
@@ -50,13 +52,18 @@ const bad = (s) => say(`  ${c(31, 'fail')}  ${s}`);
 
 // ---------- process helpers ----------
 const failures = [];
-function run(cmd, args = [], { mutating = true, quiet = false } = {}) {
+function run(cmd, args = [], { mutating = true, quiet = false, inherit = false, env } = {}) {
   const shown = [cmd, ...args].join(' ');
   if (dryRun && mutating) {
     would(shown);
     return { status: 0, stdout: '', dry: true };
   }
-  const r = spawnSync(cmd, args, { encoding: 'utf8', shell: isWin, stdio: ['ignore', 'pipe', 'pipe'] });
+  const r = spawnSync(cmd, args, {
+    encoding: 'utf8',
+    shell: isWin,
+    stdio: inherit ? 'inherit' : ['ignore', 'pipe', 'pipe'],
+    env: env ? { ...process.env, ...env } : process.env,
+  });
   if (!quiet && r.status !== 0) {
     failures.push(shown);
     bad(`${shown}\n${(r.stderr || r.stdout || r.error?.message || '').trim().split('\n').slice(-6).join('\n')}`);
@@ -199,6 +206,24 @@ function install() {
     }
     const launch = isWin && m.command === 'npx' ? ['cmd', '/c', 'npx', ...m.args] : [m.command, ...m.args];
     if (run('claude', ['mcp', 'add', '--scope', 'user', m.name, '--', ...launch]).status === 0) ok(`added ${m.name}`);
+  }
+
+  step('Optional extras');
+  const havePlugins = new Set(listJson(['plugin', 'list', '--json']).map((p) => p.id));
+  for (const x of manifest.extras || []) {
+    if (isSkipped({ name: x.name })) continue;
+    if (havePlugins.has(x.pluginId)) {
+      ok(`${x.name} already installed`);
+      continue;
+    }
+    if (!withExtras.has(x.name)) {
+      say(`  skip  ${x.name} (opt-in). Add \`--with ${x.name}\` to install it. ${x.why}`);
+      continue;
+    }
+    const args = [...x.command.slice(1), ...(unattended ? x.unattendedArgs : [])];
+    if (unattended) warn(`${x.name}: no terminal to ask in, so setup is deferred. Open Claude Code and follow its setup link to choose your options.`);
+    else say(`  ${x.name}: its installer will ask you questions. Answer them in this terminal and in the browser page it opens.`);
+    if (run(x.command[0], args, { inherit: true, env: x.env }).status === 0 || dryRun) ok(`${x.name} installer finished`);
   }
 
   step('Settings');

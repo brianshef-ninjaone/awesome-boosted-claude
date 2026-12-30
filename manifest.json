@@ -18,7 +18,8 @@
     { "name": "rea", "source": "morluto/rea" },
     { "name": "brag", "source": "latent-spaces/brag" },
     { "name": "understand-anything", "source": "KnowifyLab/Understand-Anything" },
-    { "name": "ui-ux-pro-max-skill", "source": "nextlevelbuilder/ui-ux-pro-max-skill" }
+    { "name": "ui-ux-pro-max-skill", "source": "nextlevelbuilder/ui-ux-pro-max-skill" },
+    { "name": "mattpocock", "source": "mattpocock/skills" }
   ],
   "plugins": [
     { "id": "last30days@last30days-skill", "team": "research" },
@@ -29,6 +30,7 @@
     { "id": "brag@brag", "team": "design" },
     { "id": "understand-anything@understand-anything", "team": "engineering" },
     { "id": "ui-ux-pro-max@ui-ux-pro-max-skill", "team": "engineering" },
+    { "id": "mattpocock-skills@mattpocock", "team": "engineering" },
     { "id": "superpowers@claude-plugins-official", "team": "engineering", "enabledByDefault": false },
     { "id": "voltagent-core-dev@voltagent-subagents", "team": "engineering", "enabledByDefault": false },
     { "id": "voltagent-dev-exp@voltagent-subagents", "team": "engineering", "enabledByDefault": false },
@@ -49,6 +51,17 @@
   "tools": [
     { "name": "serena-agent", "team": "engineering", "manager": "uv", "check": "serena" },
     { "name": "graphifyy", "team": "research", "manager": "uv", "check": "graphify", "postInstall": ["graphify", "install", "--platform", "claude"] }
+  ],
+  "extras": [
+    {
+      "name": "claude-mem",
+      "team": "general",
+      "pluginId": "claude-mem@thedotmack",
+      "command": ["npx", "-y", "claude-mem", "install"],
+      "unattendedArgs": ["--setup", "defer"],
+      "env": { "CLAUDE_MEM_ONLINE_OPTIN": "false" },
+      "why": "It records every prompt and tool call, and its installer asks you to choose agents, integrations, and a memory mode, so it runs in your terminal and is never answered for you."
+    }
   ],
   "settingsEnv": { "LAST30DAYS_AUTO_CAPTURE": "0" },
   "optionalFeatures": {
