@@ -19,18 +19,22 @@
     { "name": "brag", "source": "latent-spaces/brag" },
     { "name": "understand-anything", "source": "KnowifyLab/Understand-Anything" },
     { "name": "ui-ux-pro-max-skill", "source": "nextlevelbuilder/ui-ux-pro-max-skill" },
-    { "name": "mattpocock", "source": "mattpocock/skills" }
+    { "name": "mattpocock", "source": "mattpocock/skills" },
+    { "name": "archify", "source": "tt-a1i/archify" },
+    { "name": "agamm", "source": "agamm/claude-code-owasp" }
   ],
   "plugins": [
     { "id": "last30days@last30days-skill", "team": "research" },
     { "id": "rea@rea", "team": "research" },
     { "id": "impeccable@impeccable", "team": "design" },
     { "id": "diagram-design@diagram-design", "team": "design" },
+    { "id": "archify@archify", "team": "design" },
     { "id": "frontend-design@claude-plugins-official", "team": "design" },
     { "id": "brag@brag", "team": "design" },
     { "id": "understand-anything@understand-anything", "team": "engineering" },
     { "id": "ui-ux-pro-max@ui-ux-pro-max-skill", "team": "engineering" },
     { "id": "mattpocock-skills@mattpocock", "team": "engineering" },
+    { "id": "owasp-security@agamm", "team": "engineering" },
     { "id": "superpowers@claude-plugins-official", "team": "engineering", "enabledByDefault": false },
     { "id": "voltagent-core-dev@voltagent-subagents", "team": "engineering", "enabledByDefault": false },
     { "id": "voltagent-dev-exp@voltagent-subagents", "team": "engineering", "enabledByDefault": false },

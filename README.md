@@ -97,6 +97,7 @@ For anything where visual quality matters.
 | --- | --- | --- |
 | impeccable | `pbakaus/impeccable` | Design, critique, audit, polish, and animate frontends. Run `/impeccable init` at the start of a visual project so the design context exists before the first draft. |
 | diagram-design | `cathrynlavery/diagram-design` | Produces branded architecture diagrams, flowcharts, and similar figures. Includes importers that redraw Mermaid, draw.io, Excalidraw, and PlantUML sources, plus an exporter to SVG, PNG, and PDF. |
+| archify | `tt-a1i/archify` | Turns requirements, Mermaid, or code into architecture, sequence, timeline, waterfall, ERD, and pull-request diagrams, with HTML, SVG, Excalidraw, and PowerPoint export. |
 | frontend-design | `claude-plugins-official` | Guidance for distinctive, intentional UI instead of generic defaults. |
 | brag | `latent-spaces/brag` | Turns a project or website into a short, shareable launch video with music. |
 
@@ -112,6 +113,7 @@ For writing, reviewing, and understanding code.
 | understand-anything | `KnowifyLab/Understand-Anything` | Builds an interactive, searchable knowledge graph of a codebase, with dashboards, guided tours, diff analysis, domain extraction, and onboarding guides. |
 | ui-ux-pro-max | `nextlevelbuilder/ui-ux-pro-max-skill` | A searchable UI/UX design database: styles, palettes, font pairings, UX guidelines, chart types, and stack-specific guidance. It is design-flavored but sits on this team by my choice. |
 | mattpocock-skills | `mattpocock/skills` | Skills for test-driven development, bug diagnosis, prototyping, domain modeling, code review, and writing PR descriptions. |
+| owasp-security | `agamm/claude-code-owasp` | Reviews code for security problems and guides secure implementation, using the OWASP Top 10:2025, ASVS 5.0, and the OWASP Top 10 lists for LLM and agentic applications. |
 | context7 | MCP server | Shared with the Research Team. |
 
 Superpowers and the four VoltAgent plugins are installed at user scope but switched off there. They are switched on only in specific repositories.
