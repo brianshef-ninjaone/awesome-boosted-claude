@@ -47,7 +47,7 @@ function WingetInstall($id) {
 }
 
 Say 'Awesome Boosted Claude'
-Note "This will check for git, Node $NodeMin+, uv, and Claude Code, install what is missing,"
+Note "This will check for git, Node $NodeMin+, uv, and Claude Code (or the Antigravity CLI with --target), install what is missing,"
 Note 'then install the plugins, MCP servers, and tools listed in manifest.json.'
 RefreshPath
 

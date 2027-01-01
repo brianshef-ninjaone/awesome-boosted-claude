@@ -121,9 +121,13 @@ Every capability the Claude Code install adds is listed here, with how it arrive
 | `LAST30DAYS_AUTO_CAPTURE=0` | Not needed | last30days installs as a plain skill here, so it has no automatic capture hook to turn off. |
 | `enable-engineering` | `node install.mjs enable-engineering --target antigravity` | Turns the five plugins on for all projects, not one repository. |
 
+#### Non-interactive flags on Antigravity
+
+The Antigravity routes pass `-y` to `skills add` and `--yes` to `rea-agents setup` so the one-liner finishes without stopping for confirmation prompts or `skills.sh` audit blocks (Claude Code's `claude plugin install` installs the same repositories without a `skills.sh` audit gate). `skills add -y` still fetches and checks ratings rather than silencing them with `--bypass-audit`. If you want to review ratings first, look up the repository on https://skills.sh or leave items out with `--skip`.
+
 #### What I have and have not verified
 
-Each route above comes from Antigravity's own documentation or the project's README, and I confirmed the `skills` agent name `antigravity` and the `agy plugin enable` and `disable` commands in those docs. I ran the whole target against stand-in commands in a throwaway home folder, which exercised the order of steps, the MCP config merge, the status line and hook files, the second-run skip, and `doctor`. I have not run it against a real Antigravity install. The VoltAgent import, the `uipro` and `rea-agents` installers, and the claude-mem `--ide antigravity` flow are the parts most likely to need a fix on a real machine. Treat "same as Claude Code" as what the documentation promises, not something I have watched happen.
+Each route above comes from Antigravity's own documentation or the project's README, and I confirmed the `skills` agent name `antigravity` and the `agy plugin enable` and `disable` commands in those docs. I ran the Antigravity target against a real `agy` install on Windows (PowerShell), which confirmed `uv` bootstrap, plugin installs (`understand-anything`, `superpowers`, the four `voltagent-*` imports, `cc-safety-net`, `graphify`), `ui-ux-pro-max`, `owasp-security`, `diagram-design`, `frontend-design`, `humanizer`, `my-adhd-caveman`, `serena-agent`, `graphifyy`, and the four MCP servers. That run exposed the missing `-y` / `--yes` flags on `skills add` and `rea-agents setup`, error masking in `install.mjs`, and `brag` passing `doctor` without `hyperframes`; all three are fixed here. I have not yet run a real Antigravity install on macOS or Linux, or exercised the `claude-mem --ide antigravity` flow.
 
 Run `node install.mjs install --target antigravity --dry-run` to see every command first, and `node install.mjs doctor --target antigravity` afterward. If a step fails, the installer lists it and exits with an error, and a second run skips what already worked.
 
