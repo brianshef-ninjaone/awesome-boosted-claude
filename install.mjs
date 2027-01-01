@@ -66,6 +66,15 @@ const bad = (s) => {
 
 // ---------- process helpers ----------
 const failures = [];
+function tailLines(text, max = 10) {
+  return (text || '')
+    .trim()
+    .split(/\r?\n/)
+    .filter((l) => l.trim())
+    .slice(-max)
+    .join('\n');
+}
+
 function run(cmd, args = [], { mutating = true, quiet = false, inherit = false, env } = {}) {
   const shown = [cmd, ...args].join(' ');
   if (dryRun && mutating) {
@@ -80,7 +89,11 @@ function run(cmd, args = [], { mutating = true, quiet = false, inherit = false, 
   });
   if (!quiet && r.status !== 0) {
     failures.push(shown);
-    bad(`${shown}\n${(r.stderr || r.stdout || r.error?.message || '').trim().split('\n').slice(-6).join('\n')}`);
+    const parts = [];
+    if (r.stderr?.trim()) parts.push(tailLines(r.stderr));
+    if (r.stdout?.trim()) parts.push(tailLines(r.stdout));
+    if (!parts.length && r.error?.message) parts.push(r.error.message);
+    bad(parts.length ? `${shown}\n${parts.join('\n')}` : shown);
   }
   return r;
 }
@@ -317,6 +330,20 @@ function agyHave() {
   return { plugins, hasSkill };
 }
 
+function checkMissing(a, havePlugins, hasSkill) {
+  const ch = a?.check;
+  if (!ch) return ['no check defined'];
+  const missing = [];
+  if (ch.plugin && !havePlugins.has(ch.plugin)) missing.push(`plugin:${ch.plugin}`);
+  if (ch.skill && !hasSkill(ch.skill)) missing.push(ch.skill);
+  if (ch.skills) {
+    for (const s of ch.skills) {
+      if (!hasSkill(s)) missing.push(s);
+    }
+  }
+  return missing;
+}
+
 function runStep(step) {
   const [cmd, ...args] = step.map(sub);
   const inherit = false;
@@ -344,7 +371,7 @@ function installAntigravity() {
   say(c(1, 'Awesome Boosted Claude installer: Antigravity target') + (dryRun ? c(36, '  (dry run, nothing will change)') : ''));
   checkPrereqs(needs, { claude: false, agy: true });
   const { plugins: havePlugins, hasSkill } = agyHave();
-  const present = (a) => (a.check?.plugin && havePlugins.has(a.check.plugin)) || (a.check?.skill && hasSkill(a.check.skill));
+  const present = (a) => checkMissing(a, havePlugins, hasSkill).length === 0;
 
   step('Plugins and skills (Antigravity)');
   const notes = [];
@@ -508,6 +535,11 @@ function enableEngineering() {
 
 // ---------- doctor ----------
 function doctorAntigravity() {
+  addToPath(path.join(os.homedir(), '.local', 'bin'));
+  if (has('uv')) {
+    const bin = run('uv', ['tool', 'dir', '--bin'], { mutating: false, quiet: true });
+    if (bin.status === 0) addToPath(bin.stdout.trim());
+  }
   say(c(1, 'ABC doctor: Antigravity'));
   if (!has('agy')) return bad(`agy not found. ${manifest.antigravity.installHelp}`);
   ok('agy found');
@@ -517,14 +549,21 @@ function doctorAntigravity() {
     const a = p.antigravity;
     const name = idOf(p).split('@')[0];
     if (!a || a.builtin) continue;
-    const there = (a.check?.plugin && have.has(a.check.plugin)) || (a.check?.skill && hasSkill(a.check.skill));
-    (there ? ok : bad)(`${name}${there ? '' : ' not found'}`);
+    const missing = checkMissing(a, have, hasSkill);
+    if (missing.length === 0) ok(name);
+    else bad(`${name} not found (missing: ${missing.join(', ')})`);
   }
   step('MCP servers');
   const cfg = readJson(sub(manifest.antigravity.mcpConfig), {});
   for (const m of manifest.mcpServers) (cfg.mcpServers?.[m.name] ? ok : bad)(`${m.name}${cfg.mcpServers?.[m.name] ? '' : ' not configured'}`);
   step('Tools');
-  for (const t of manifest.tools) (has(t.check) ? ok : bad)(`${t.name}${has(t.check) ? '' : ' not found'}`);
+  for (const t of manifest.tools) {
+    (has(t.check) ? ok : bad)(`${t.name}${has(t.check) ? '' : ' not found'}`);
+    if (t.antigravity?.checkPlugin) {
+      const hasPlugin = have.has(t.antigravity.checkPlugin);
+      (hasPlugin ? ok : bad)(`${t.antigravity.checkPlugin} plugin${hasPlugin ? '' : ' not found'}`);
+    }
+  }
 }
 
 function doctor() {
