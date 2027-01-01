@@ -7,8 +7,9 @@
 // Usage:
 //   node install.mjs [install] [--dry-run] [--yes] [--teams research,design,engineering,aws]
 //                    [--skip id,id] [--statusline] [--heal-hook]
+//                    [--target claude|antigravity|both]
 //   node install.mjs enable-engineering [repo-dir]
-//   node install.mjs doctor
+//   node install.mjs doctor [--target claude|antigravity|both]
 
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -31,6 +32,15 @@ const opt = (n) => {
   return i >= 0 ? rest[i + 1] : undefined;
 };
 const dryRun = flag('dry-run');
+const target = opt('target') || 'claude';
+if (!['claude', 'antigravity', 'both'].includes(target)) {
+  console.error(`Unknown --target "${target}". Use claude, antigravity, or both.`);
+  process.exit(2);
+}
+const toClaude = target !== 'antigravity';
+const toAgy = target !== 'claude';
+const geminiDir = path.join(os.homedir(), '.gemini', 'config');
+const sub = (s) => (typeof s === 'string' ? s.replaceAll('{gemini}', geminiDir) : s);
 const withExtras = new Set((opt('with') || '').split(',').map((x) => x.trim()).filter(Boolean));
 const unattended = flag('yes') || !process.stdin.isTTY;
 const alwaysTeams = new Set(['general', 'safety']);
@@ -48,7 +58,11 @@ const step = (s) => say(`\n${c(1, s)}`);
 const ok = (s) => say(`  ${c(32, 'ok')}    ${s}`);
 const would = (s) => say(`  ${c(36, 'would')} ${s}`);
 const warn = (s) => say(`  ${c(33, 'warn')}  ${s}`);
-const bad = (s) => say(`  ${c(31, 'fail')}  ${s}`);
+let badCount = 0;
+const bad = (s) => {
+  badCount++;
+  say(`  ${c(31, 'fail')}  ${s}`);
+};
 
 // ---------- process helpers ----------
 const failures = [];
@@ -116,7 +130,7 @@ function writeJson(file, data) {
 }
 
 // ---------- prerequisites ----------
-function checkPrereqs(needs) {
+function checkPrereqs(needs, { claude = true, agy = false } = {}) {
   step('Checking prerequisites');
   let allGood = true;
   const need = (name, present, hint) => {
@@ -125,7 +139,8 @@ function checkPrereqs(needs) {
     bad(`${name} is missing. ${hint}`);
   };
 
-  need('claude', has('claude'), 'Run the bootstrap script (install.sh or install.ps1), or see https://code.claude.com/docs/en/setup');
+  if (claude) need('claude', has('claude'), 'Run the bootstrap script (install.sh or install.ps1), or see https://code.claude.com/docs/en/setup');
+  if (agy) need('agy', has('agy'), `Run the bootstrap script with --target antigravity, or install it: curl -fsSL https://antigravity.google/cli/install.sh | bash (Windows: irm https://antigravity.google/cli/install.ps1 | iex)`);
   need('git', has('git'), 'Install git, then re-run.');
   const nodeOk = cmpVersion(process.versions.node, manifest.requirements.nodeMin) >= 0;
   if (nodeOk) ok(`node ${process.versions.node}`);
@@ -143,7 +158,7 @@ function checkPrereqs(needs) {
 }
 
 // ---------- install ----------
-function install() {
+function installClaude() {
   const plugins = manifest.plugins.filter(wanted);
   const mcps = manifest.mcpServers.filter((m) => wanted({ ...m, id: m.name }));
   const tools = manifest.tools.filter((t) => wanted({ ...t, id: t.name }));
@@ -151,7 +166,7 @@ function install() {
   if (mcps.some((m) => m.command === 'uvx')) needs.add('uv');
 
   say(c(1, 'Awesome Boosted Claude installer') + (dryRun ? c(36, '  (dry run, nothing will change)') : ''));
-  checkPrereqs(needs);
+  checkPrereqs(needs, { claude: true });
 
   const haveClaude = has('claude');
   const listJson = (args) => (haveClaude ? json('claude', args) : []);
@@ -284,8 +299,203 @@ function install() {
   say('Run `node install.mjs doctor` any time to check the setup.');
 }
 
+// ---------- Antigravity ----------
+// Antigravity (agy) keeps skills, plugins, and MCP servers under ~/.gemini/config. Each manifest item can carry an
+// "antigravity" block: shell steps to run, a plugin/skill name to check, and notes. Nothing here touches ~/.claude.
+function agyHave() {
+  const plugins = new Set();
+  if (has('agy')) {
+    const r = run('agy', ['plugin', 'list', '--json'], { mutating: false, quiet: true });
+    try {
+      for (const p of JSON.parse(r.stdout)) plugins.add(p.name || p.id);
+    } catch {
+      /* older agy builds may not print JSON; fall back to running the install steps */
+    }
+  }
+  const skillDirs = [path.join(geminiDir, 'skills'), path.join(os.homedir(), '.agents', 'skills')];
+  const hasSkill = (n) => skillDirs.some((d) => fs.existsSync(path.join(d, n)));
+  return { plugins, hasSkill };
+}
+
+function runStep(step) {
+  const [cmd, ...args] = step.map(sub);
+  const inherit = false;
+  return run(cmd, args, { inherit });
+}
+
+function importRepo({ repo, path: sub2 }) {
+  const tmp = path.join(os.tmpdir(), `abc-agy-${repo.split('/').pop()}`);
+  if (dryRun) {
+    would(`git clone --depth 1 ${repo} ${tmp}`);
+    would(`agy plugin import ${path.join(tmp, sub2)}`);
+    return true;
+  }
+  if (!fs.existsSync(tmp) && run('git', ['clone', '--depth', '1', repo, tmp]).status !== 0) return false;
+  return run('agy', ['plugin', 'import', path.join(tmp, sub2)]).status === 0;
+}
+
+function installAntigravity() {
+  const plugins = manifest.plugins.filter(wanted);
+  const mcps = manifest.mcpServers.filter((m) => wanted({ ...m, id: m.name }));
+  const tools = manifest.tools.filter((t) => wanted({ ...t, id: t.name }));
+  const needs = new Set([...mcps, ...tools].flatMap((x) => x.needs || (x.manager ? [x.manager] : [])));
+  if (mcps.some((m) => m.command === 'uvx')) needs.add('uv');
+
+  say(c(1, 'Awesome Boosted Claude installer: Antigravity target') + (dryRun ? c(36, '  (dry run, nothing will change)') : ''));
+  checkPrereqs(needs, { claude: false, agy: true });
+  const { plugins: havePlugins, hasSkill } = agyHave();
+  const present = (a) => (a.check?.plugin && havePlugins.has(a.check.plugin)) || (a.check?.skill && hasSkill(a.check.skill));
+
+  step('Plugins and skills (Antigravity)');
+  const notes = [];
+  for (const p of plugins) {
+    const a = p.antigravity;
+    const name = idOf(p).split('@')[0];
+    if (!a) {
+      warn(`${name}: no Antigravity route defined in manifest.json`);
+      continue;
+    }
+    if (a.builtin) {
+      notes.push(`${name}: ${a.builtin}`);
+      say(`  skip  ${name} (no plugin needed) ${a.builtin}`);
+      continue;
+    }
+    if (present(a)) {
+      ok(`${name} already installed`);
+      continue;
+    }
+    const done = a.importRepo ? importRepo(a.importRepo) : a.steps.every((st) => runStep(st).status === 0 || dryRun);
+    if (!done) continue;
+    ok(`installed ${name}`);
+    if (a.note) say(`        ${a.note}`);
+    if (a.disableAfterInstall && p.enabledByDefault === false) {
+      const r = run('agy', ['plugin', 'disable', a.check.plugin], { quiet: true });
+      if (r.status === 0 || dryRun) ok(`${name} left disabled (turn it on with: agy plugin enable ${a.check.plugin})`);
+      else warn(`${name}: could not disable it automatically. Run: agy plugin disable ${a.check.plugin}`);
+    }
+  }
+
+  step('Command-line tools');
+  for (const t of tools) {
+    if (has(t.check)) ok(`${t.name} already installed`);
+    else if (run('uv', ['tool', 'install', t.name]).status === 0) {
+      ok(`installed ${t.name}`);
+      const bin = run('uv', ['tool', 'dir', '--bin'], { mutating: false, quiet: true });
+      if (bin.status === 0) addToPath(bin.stdout.trim());
+    }
+    const post = t.antigravity;
+    if (post?.postInstall && !havePlugins.has(post.checkPlugin)) {
+      if (run(post.postInstall[0], post.postInstall.slice(1)).status === 0 || dryRun) ok(`${post.checkPlugin} plugin installed. Sign in from Antigravity if it asks.`);
+    }
+  }
+
+  step('MCP servers (mcp_config.json)');
+  const cfgFile = sub(manifest.antigravity.mcpConfig);
+  const cfg = readJson(cfgFile, {});
+  cfg.mcpServers ||= {};
+  let cfgChanged = false;
+  for (const m of mcps) {
+    if (cfg.mcpServers[m.name]) {
+      ok(`${m.name} already configured`);
+      continue;
+    }
+    const o = m.antigravity || {};
+    const args = o.args || m.args;
+    const launch = isWin && m.command === 'npx' ? { command: 'cmd', args: ['/c', 'npx', ...args] } : { command: m.command, args };
+    cfg.mcpServers[m.name] = { ...launch, ...(o.env ? { env: o.env } : {}) };
+    cfgChanged = true;
+    ok(`added ${m.name}`);
+  }
+  if (cfgChanged) writeJson(cfgFile, cfg);
+
+  step('Optional extras');
+  for (const x of manifest.extras || []) {
+    if (isSkipped({ name: x.name }) || !x.antigravityCommand) continue;
+    if (havePlugins.has(x.name)) {
+      ok(`${x.name} already installed`);
+      continue;
+    }
+    if (!withExtras.has(x.name)) {
+      say(`  skip  ${x.name} (opt-in). Add \`--with ${x.name}\` to install it. ${x.why}`);
+      continue;
+    }
+    const args = [...x.antigravityCommand.slice(1), ...(unattended ? x.unattendedArgs : [])];
+    if (run(x.antigravityCommand[0], args, { inherit: true, env: x.env }).status === 0 || dryRun) ok(`${x.name} installer finished`);
+  }
+
+  step('Settings (Antigravity)');
+  const agyCli = path.join(os.homedir(), '.gemini', 'antigravity-cli');
+  if (flag('statusline')) {
+    const f = manifest.optionalFeatures.statusline;
+    const settingsFile = path.join(agyCli, 'settings.json');
+    const settings = readJson(settingsFile, {});
+    if (!has('jq')) warn('statusline needs jq; skipping.');
+    else if (settings.statusLine) ok('status line already set, leaving it alone');
+    else {
+      const dest = path.join(agyCli, 'statusline.sh');
+      if (!dryRun) {
+        fs.mkdirSync(agyCli, { recursive: true });
+        fs.copyFileSync(path.join(here, f.file), dest);
+      }
+      settings.statusLine = { type: 'command', command: `bash ${dest.replaceAll('\\', '/')}` };
+      writeJson(settingsFile, settings);
+      ok('status line enabled (same script as Claude Code; Antigravity sends the same fields)');
+    }
+  }
+  if (flag('heal-hook') && plugins.some((p) => p.id.startsWith('understand-anything@'))) {
+    const f = manifest.optionalFeatures.healHook;
+    const dest = path.join(geminiDir, 'hooks', 'understand-anything-heal.sh').replaceAll('\\', '/');
+    const hooksFile = path.join(geminiDir, 'hooks.json');
+    const hooks = readJson(hooksFile, {});
+    if (hooks['abc-understand-anything-heal']) ok('heal hook already registered');
+    else if (!has('sh')) warn('heal hook needs sh (on Windows install Git for Windows); skipping.');
+    else {
+      if (!dryRun) {
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.copyFileSync(path.join(here, f.file), dest);
+        fs.chmodSync(dest, 0o755);
+      }
+      const root = path.join(geminiDir, 'plugins', 'understand-anything').replaceAll('\\', '/');
+      hooks['abc-understand-anything-heal'] = {
+        SessionStart: [{ hooks: [{ type: 'command', command: `sh -c 'UA_PLUGIN_ROOT="${root}" sh "${dest}"; echo "{}"'`, timeout: 10 }] }],
+      };
+      writeJson(hooksFile, hooks);
+      ok('heal hook registered');
+    }
+  }
+  if (!flag('statusline') && !flag('heal-hook')) ok('no optional settings requested');
+
+  if (notes.length) {
+    step('Notes');
+    notes.forEach((n) => say(`  ${n}`));
+  }
+  if (failures.length) {
+    say(`\n${c(31, `${failures.length} step(s) failed:`)}`);
+    for (const f of failures) say(`  - ${f}`);
+    say('Fix the cause (see the messages above) and re-run. Finished steps are skipped on the next run.');
+    process.exit(1);
+  }
+  say(`\n${c(1, 'Done.')} Start a new Antigravity session to load everything. Run \`node install.mjs doctor --target antigravity\` to check.`);
+}
+
+function install() {
+  if (toClaude) installClaude();
+  if (toAgy) installAntigravity();
+}
+
 // ---------- enable-engineering ----------
 function enableEngineering() {
+  if (toAgy) {
+    // Antigravity turns plugins on and off globally, not per repository, so this enables them everywhere.
+    for (const id of manifest.engineeringPluginsForRepos) {
+      const name = id.split('@')[0];
+      const a = manifest.plugins.find((p) => p.id === id)?.antigravity;
+      const pluginName = a?.check?.plugin || name;
+      if (run('agy', ['plugin', 'enable', pluginName]).status === 0 || dryRun) ok(`enabled ${pluginName}`);
+    }
+    say('Antigravity has no per-repository switch for these plugins, so they are now on everywhere. Turn one off with: agy plugin disable <name>');
+    if (!toClaude) return;
+  }
   const dir = path.resolve(rest.find((a) => !a.startsWith('--')) || '.');
   const file = path.join(dir, '.claude', 'settings.local.json');
   const data = readJson(file, {});
@@ -297,7 +507,29 @@ function enableEngineering() {
 }
 
 // ---------- doctor ----------
+function doctorAntigravity() {
+  say(c(1, 'ABC doctor: Antigravity'));
+  if (!has('agy')) return bad(`agy not found. ${manifest.antigravity.installHelp}`);
+  ok('agy found');
+  const { plugins: have, hasSkill } = agyHave();
+  step('Plugins and skills');
+  for (const p of manifest.plugins) {
+    const a = p.antigravity;
+    const name = idOf(p).split('@')[0];
+    if (!a || a.builtin) continue;
+    const there = (a.check?.plugin && have.has(a.check.plugin)) || (a.check?.skill && hasSkill(a.check.skill));
+    (there ? ok : bad)(`${name}${there ? '' : ' not found'}`);
+  }
+  step('MCP servers');
+  const cfg = readJson(sub(manifest.antigravity.mcpConfig), {});
+  for (const m of manifest.mcpServers) (cfg.mcpServers?.[m.name] ? ok : bad)(`${m.name}${cfg.mcpServers?.[m.name] ? '' : ' not configured'}`);
+  step('Tools');
+  for (const t of manifest.tools) (has(t.check) ? ok : bad)(`${t.name}${has(t.check) ? '' : ' not found'}`);
+}
+
 function doctor() {
+  if (toAgy) doctorAntigravity();
+  if (!toClaude) return;
   addToPath(path.join(os.homedir(), '.local', 'bin'));
   say(c(1, 'ABC doctor'));
   for (const [name, args] of [['claude', ['--version']], ['git', ['--version']], ['node', ['--version']], ['uv', ['--version']]]) {
@@ -321,7 +553,10 @@ function doctor() {
 }
 
 const commands = { install, 'enable-engineering': enableEngineering, doctor };
-if (commands[command]) commands[command]();
+if (commands[command]) {
+  commands[command]();
+  if (command === 'doctor' && badCount) process.exitCode = 1;
+}
 else {
   say(`Unknown command "${command}". Use: install | enable-engineering [repo] | doctor`);
   process.exit(2);

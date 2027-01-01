@@ -5,10 +5,11 @@
 # Fast path: one file check plus the plugin's own build check. Silent on success.
 # Heavy work runs in the background so session start is never delayed.
 
-PLUGIN_ROOT=$(node -e '
+# UA_PLUGIN_ROOT lets a non-Claude host (Antigravity) point at its own plugin folder.
+PLUGIN_ROOT=${UA_PLUGIN_ROOT:-$(node -e '
 const f=process.env.HOME+"/.claude/plugins/installed_plugins.json";
 try{const d=JSON.parse(require("fs").readFileSync(f,"utf8")).plugins["understand-anything@understand-anything"];
-const e=d.find(x=>x.scope==="user")||d[0];process.stdout.write(e.installPath)}catch(e){}' 2>/dev/null)
+const e=d.find(x=>x.scope==="user")||d[0];process.stdout.write(e.installPath)}catch(e){}' 2>/dev/null)}
 [ -n "$PLUGIN_ROOT" ] && [ -d "$PLUGIN_ROOT" ] || exit 0
 
 if [ -d "$PLUGIN_ROOT/node_modules" ] && node "$PLUGIN_ROOT/scripts/check-core-build.mjs" >/dev/null 2>&1; then

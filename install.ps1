@@ -17,6 +17,9 @@ $NodeMin = [version]'22.23.4'
 
 $passthru = @($args) + @(($env:ABC_ARGS -split '\s+') | Where-Object { $_ })
 $AssumeYes = [bool]$env:ABC_YES -or ($passthru -contains '--yes')
+$Target = 'claude'
+$ti = [array]::IndexOf($passthru, '--target')
+if ($ti -ge 0 -and $ti + 1 -lt $passthru.Count) { $Target = $passthru[$ti + 1] }
 
 function Say($m) { Write-Host "`n$m" -ForegroundColor White }
 function Note($m) { Write-Host "  $m" }
@@ -70,7 +73,15 @@ if (-not (Have uv)) {
   if (-not (Have uv)) { Die 'uv installed but is not on PATH. Open a new terminal and re-run.' }
 }
 
-if (-not (Have claude)) {
+if ($Target -ne 'claude' -and -not (Have agy)) {
+  Say 'The Antigravity CLI (agy) is missing'
+  if (-not (Confirm "Install it with Google's official installer?")) { Die "The Antigravity CLI is required for --target $Target." }
+  Invoke-RestMethod https://antigravity.google/cli/install.ps1 | Invoke-Expression
+  RefreshPath
+  if (-not (Have agy)) { Die 'agy installed but is not on PATH. Open a new terminal and re-run.' }
+}
+
+if ($Target -ne 'antigravity' -and -not (Have claude)) {
   Say 'Claude Code is missing'
   if (-not (Confirm 'Install Claude Code with the official installer?')) { Die 'Claude Code is required.' }
   Invoke-RestMethod https://claude.ai/install.ps1 | Invoke-Expression

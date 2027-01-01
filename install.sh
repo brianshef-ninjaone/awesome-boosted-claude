@@ -12,7 +12,13 @@ REPO="${ABC_REPO:-brianshef-ninjaone/awesome-boosted-claude}"
 HOME_DIR="${ABC_HOME:-$HOME/.awesome-boosted-claude}"
 NODE_MIN="22.23.4"
 ASSUME_YES="${ABC_YES:-}"
-for a in "$@"; do [ "$a" = "--yes" ] && ASSUME_YES=1; done
+TARGET="claude"
+PREV=""
+for a in "$@"; do
+  [ "$a" = "--yes" ] && ASSUME_YES=1
+  [ "$PREV" = "--target" ] && TARGET="$a"
+  PREV="$a"
+done
 
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 note() { printf '  %s\n' "$*"; }
@@ -40,7 +46,7 @@ node_ok() {
 }
 
 say "Awesome Boosted Claude"
-note "This will check for git, Node ${NODE_MIN}+, uv, and Claude Code, install what is missing, then"
+note "This will check for git, Node ${NODE_MIN}+, uv, and Claude Code (or the Antigravity CLI with --target), install what is missing, then"
 note "install the plugins, MCP servers, and tools listed in manifest.json."
 
 # --- git ---
@@ -83,8 +89,17 @@ if ! have uv; then
   have uv || die "uv installed but is not on PATH. Open a new terminal and re-run."
 fi
 
+# --- Antigravity CLI ---
+if [ "$TARGET" != "claude" ] && ! have agy; then
+  say "The Antigravity CLI (agy) is missing"
+  confirm "Install it with Google's official installer?" || die "The Antigravity CLI is required for --target ${TARGET}."
+  curl -fsSL https://antigravity.google/cli/install.sh | bash
+  export PATH="$HOME/.local/bin:$PATH"
+  have agy || die "agy installed but is not on PATH. Add ~/.local/bin to PATH, open a new terminal, and re-run."
+fi
+
 # --- Claude Code ---
-if ! have claude; then
+if [ "$TARGET" != "antigravity" ] && ! have claude; then
   say "Claude Code is missing"
   confirm "Install Claude Code with the official installer?" || die "Claude Code is required."
   curl -fsSL https://claude.ai/install.sh | bash

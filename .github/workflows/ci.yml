@@ -26,6 +26,8 @@ jobs:
         run: node --check install.mjs
       - name: Dry run
         run: node install.mjs install --dry-run
+      - name: Dry run (Antigravity target)
+        run: node install.mjs install --target antigravity --dry-run
       - name: ShellCheck install.sh
         if: runner.os == 'Linux'
         run: shellcheck install.sh

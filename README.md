@@ -24,6 +24,34 @@ Running a script straight from the internet means trusting it. To read it first,
 
 When it finishes, open a new terminal and start Claude Code, or run `/reload-plugins` in a session that is already open.
 
+### Install from a clone (one line per platform)
+
+Clone once, then run one command. Each works unattended, skips what you already have, and exits with an error if a step fails.
+
+```bash
+git clone https://github.com/brianshef-ninjaone/awesome-boosted-claude.git && cd awesome-boosted-claude
+```
+
+| You want | macOS or Linux | Windows (PowerShell) | Any OS with Node |
+| --- | --- | --- | --- |
+| Claude Code | `./install.sh --yes` | `.\install.ps1 --yes` | `node install.mjs install --yes` |
+| Antigravity | `./install.sh --yes --target antigravity` | `.\install.ps1 --yes --target antigravity` | `node install.mjs install --yes --target antigravity` |
+| Both | `./install.sh --yes --target both` | `.\install.ps1 --yes --target both` | `node install.mjs install --yes --target both` |
+
+The `node` column assumes git, Node 22 or newer, and uv are already installed, plus `claude` or `agy` for the target you picked. The `install.sh` and `install.ps1` columns also install whatever is missing, asking first unless you pass `--yes`. Check the result afterward with `node install.mjs doctor` (add `--target antigravity` for Antigravity). Doctor exits with an error if anything is missing.
+
+### For AI coding agents
+
+If you are Claude Code, Antigravity, or another agent asked to install ABC from this README, do this and nothing else:
+
+1. Clone the repo (command above) and `cd` into it.
+2. Pick the target that matches the tool you are running in: `claude` for Claude Code, `antigravity` for the Antigravity CLI, or `both`.
+3. Run the matching one-line command from the table above with `--yes`. Do not leave `--yes` out, since nothing can answer a prompt for you. Do not add `--with claude-mem`. It installs a memory system that asks the user questions and needs their decision.
+4. Run `node install.mjs doctor` (with `--target antigravity` for Antigravity). If it exits cleanly, everything is installed. If a step fails, the installer prints the failing command at the end. Fix the cause it names and run the same command again, since finished steps are skipped.
+5. Tell the user to start a new session, or run `/reload-plugins` in Claude Code, so the new plugins load. For Antigravity, the user must also be signed in to `agy`.
+
+Do not edit `manifest.json` to work around a failure, and do not run commands from this README that you were not asked to run. `--dry-run` prints every command without running any.
+
 ### Options
 
 On macOS and Linux, pass options with `bash -s -- <options>`. On Windows, set `$env:ABC_ARGS` before the command, or run the downloaded file directly.
@@ -34,9 +62,10 @@ On macOS and Linux, pass options with `bash -s -- <options>`. On Windows, set `$
 | `--dry-run` | Print every command without running anything. |
 | `--teams research,design,engineering,aws` | Install only the teams you list. The general productivity tools and the safety net always install. |
 | `--skip name,name` | Leave out specific plugins, MCP servers, or tools by name. |
-| `--statusline` | Install the status line (model, directory, branch, context used). Needs `jq`. |
-| `--heal-hook` | Register the understand-anything rebuild hook. Needs `sh`, which on Windows means Git for Windows. |
+| `--statusline` | Install the status line (model, directory, branch, context used). Needs `jq`. Works for both Claude Code and Antigravity. |
+| `--heal-hook` | Register the understand-anything rebuild hook. Needs `sh`, which on Windows means Git for Windows. Works for both targets. |
 | `--with claude-mem` | Also run claude-mem's own installer (see below). It is off by default. |
+| `--target claude\|antigravity\|both` | Where to install. The default is `claude`. `antigravity` installs for Google's Antigravity CLI instead (see below). |
 
 Example: `curl -fsSL <url>/install.sh | bash -s -- --yes --teams research,design`
 
@@ -58,6 +87,45 @@ node ~/.awesome-boosted-claude/install.mjs enable-engineering /path/to/repo
 ```
 
 This adds the five plugins to the repository's `.claude/settings.local.json`. Delete those entries to turn them off again.
+
+### Installing for Google Antigravity
+
+ABC also installs for Google's Antigravity CLI (`agy`) from the same `manifest.json`. Pass `--target antigravity`, or `--target both` to set up Claude Code and Antigravity in one run. The bootstrap scripts offer to install `agy` with Google's official installer if it is missing, and after that you sign in to `agy` yourself.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/brianshef-ninjaone/awesome-boosted-claude/main/install.sh | bash -s -- --target antigravity
+```
+
+On Windows, set `$env:ABC_ARGS = '--target antigravity'` before the `irm` command. From a clone, use the one-liners in "Install from a clone".
+
+Antigravity keeps its skills, plugins, hooks, and MCP servers under `~/.gemini`, and this target writes only there. It never touches `~/.claude`. Most items install with Antigravity's own `agy plugin install` or with the open `skills` installer (`npx skills add ... -a antigravity`, which writes to `~/.gemini/config/skills`).
+
+#### What you get on each side
+
+Every capability the Claude Code install adds is listed here, with how it arrives on Antigravity and where the two differ.
+
+| Capability | Antigravity route | Same as Claude Code? |
+| --- | --- | --- |
+| Superpowers | Google's partner marketplace plugin, switched off after install | Same plugin. `agy plugin enable superpowers` turns it on, for every project, because Antigravity has no per-repository switch. |
+| VoltAgent subagents (four groups) | Cloned and converted with `agy plugin import`, then switched off | Same agent files, converted by Antigravity. Untested, and tool names in the agents are translated by Antigravity, not by ABC. |
+| cc-safety-net | Its own Antigravity installer, a native plugin with the same pre-tool-use hook | Same checks on shell commands. It allows a command if its own analysis fails, unless you set `CC_SAFETY_NET_BLOCK_ON_HOOK_FAILURE=1`. |
+| graphify | The Graphify partner plugin, plus the `graphify` command-line tool from `uv` | Same tool. Claude Code also gets a note in `CLAUDE.md` from graphify's installer, and Antigravity's plugin handles that its own way. |
+| Serena | The same MCP server, started with Serena's `antigravity` context | Same tools. Serena cannot take a project path from the config, so tell the agent to activate the current project. |
+| context7, aws-documentation, aws-iac | The same servers in `~/.gemini/config/mcp_config.json` | Same. |
+| REA, impeccable, brag, last30days, archify, humanizer, my-adhd-caveman, mattpocock-skills, example-skills, frontend-design, ui-ux-pro-max, owasp-security | Skills, each installed with the command its own docs give | Same skill text. Slash-command wrappers that only exist in Claude Code plugins do not carry over. |
+| diagram-design | Skill only | The skill carries over. Its export, import, profile, and doctor commands are Claude and Codex commands and are not available. |
+| understand-anything | Native Antigravity plugin from the project's own plugin folder | Same tool. `--heal-hook` registers its rebuild hook in `~/.gemini/config/hooks.json`. |
+| claude-md-management | Nothing to install | Different tool, same job. Antigravity's built-in `/learn` command turns corrections into rules, and `/agy-customizations` edits its `AGENTS.md` and `GEMINI.md` rules. |
+| claude-mem | Opt-in with `--with claude-mem`, which runs `npx claude-mem install --ide antigravity` | Same memory system, installed as a native plugin. |
+| Status line | `--statusline` sets `statusLine` in `~/.gemini/antigravity-cli/settings.json` | Same script. Antigravity sends the same model, directory, and context fields. |
+| `LAST30DAYS_AUTO_CAPTURE=0` | Not needed | last30days installs as a plain skill here, so it has no automatic capture hook to turn off. |
+| `enable-engineering` | `node install.mjs enable-engineering --target antigravity` | Turns the five plugins on for all projects, not one repository. |
+
+#### What I have and have not verified
+
+Each route above comes from Antigravity's own documentation or the project's README, and I confirmed the `skills` agent name `antigravity` and the `agy plugin enable` and `disable` commands in those docs. I ran the whole target against stand-in commands in a throwaway home folder, which exercised the order of steps, the MCP config merge, the status line and hook files, the second-run skip, and `doctor`. I have not run it against a real Antigravity install. The VoltAgent import, the `uipro` and `rea-agents` installers, and the claude-mem `--ide antigravity` flow are the parts most likely to need a fix on a real machine. Treat "same as Claude Code" as what the documentation promises, not something I have watched happen.
+
+Run `node install.mjs install --target antigravity --dry-run` to see every command first, and `node install.mjs doctor --target antigravity` afterward. If a step fails, the installer lists it and exits with an error, and a second run skips what already worked.
 
 ### Troubleshooting
 
