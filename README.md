@@ -1,12 +1,12 @@
 # Awesome Boosted Claude (ABC)
 
-ABC is my customized Claude Code setup: plugins, skills, MCP servers, hooks, and a few house rules layered on top of stock Claude Code. This README covers what is installed, how it is organized, and how I use it.
+ABC is my customized coding-agent setup: plugins, skills, MCP servers, hooks, and a few house rules layered on top of stock Claude Code. It installs the same toolkit for Google's Antigravity CLI too, from the same manifest, so the two agents work from one inventory. This README covers what is installed, how it is organized, how to install it for either agent, and how I use it.
 
-Everything below is installed at user scope unless noted, so it follows me into every project. "Scope levels and my decisions" explains what is on, off, or limited to specific repositories.
+Everything below is installed at user scope unless noted, so it follows me into every project. Sections that describe Claude Code behavior say so, and "Installing for Google Antigravity" lists where the Antigravity side differs. "Scope levels and my decisions" explains what is on, off, or limited to specific repositories.
 
 ## Installation
 
-One command installs everything described below on macOS, Linux, or Windows. It adds whatever is missing (Claude Code, git, Node, and uv), then the plugins, MCP servers, and tools listed in `manifest.json`. It asks before installing system software and skips anything you already have, so running it twice is safe.
+One command installs everything described below for Claude Code, Google Antigravity, or both, on macOS, Linux, or Windows. Claude Code is the default. Add `--target antigravity` or `--target both` to change that. It adds whatever is missing (Claude Code or the Antigravity CLI, plus git, Node, and uv), then the plugins, MCP servers, and tools listed in `manifest.json`. It asks before installing system software and skips anything you already have, so running it twice is safe.
 
 **macOS or Linux**
 
@@ -22,7 +22,7 @@ irm https://raw.githubusercontent.com/brianshef-ninjaone/awesome-boosted-claude/
 
 Running a script straight from the internet means trusting it. To read it first, clone the repo and run `./install.sh` (or `.\install.ps1` on Windows). The plugins are third-party code that runs on your machine, so skim `manifest.json` before you start.
 
-When it finishes, open a new terminal and start Claude Code, or run `/reload-plugins` in a session that is already open.
+When it finishes, open a new terminal and start Claude Code (or Antigravity), or run `/reload-plugins` in a Claude Code session that is already open.
 
 ### Install from a clone (one line per platform)
 
@@ -71,7 +71,7 @@ Example: `curl -fsSL <url>/install.sh | bash -s -- --yes --teams research,design
 
 ### Installing claude-mem
 
-claude-mem records every prompt and tool call so Claude can search them in later sessions. That is a bigger decision than adding a skill, so the installer skips it unless you ask. Add `--with claude-mem` and it runs `npx claude-mem install` for you.
+claude-mem records every prompt and tool call so your agent can search them in later sessions. That is a bigger decision than adding a skill, so the installer skips it unless you ask. Add `--with claude-mem` and it runs `npx claude-mem install` for you.
 
 - **At a terminal:** claude-mem's own installer asks its questions there and on a browser page it opens, such as which agents to connect and whether memory stays local or syncs to the cloud. The ABC installer doesn't answer for you. It also sets `CLAUDE_MEM_ONLINE_OPTIN=false`, so claude-mem never offers to send your email anywhere.
 - **With `--yes` or no terminal:** it runs `npx claude-mem install --setup defer`, which prepares the runtime and holds your choices until you open Claude Code and follow the setup link.
@@ -86,7 +86,7 @@ Superpowers and the four VoltAgent plugins install but stay off globally, for th
 node ~/.awesome-boosted-claude/install.mjs enable-engineering /path/to/repo
 ```
 
-This adds the five plugins to the repository's `.claude/settings.local.json`. Delete those entries to turn them off again.
+This adds the five plugins to the repository's `.claude/settings.local.json`. Delete those entries to turn them off again. On Antigravity there is no per-repository switch: `enable-engineering --target antigravity` runs `agy plugin enable` for all five, and `agy plugin disable <name>` turns one back off.
 
 ### Installing for Google Antigravity
 
@@ -133,18 +133,27 @@ Run `node install.mjs install --target antigravity --dry-run` to see every comma
 
 ### What the installer changes
 
+For Claude Code (`--target claude`, the default):
+
 - It adds marketplaces and plugins at user scope with the `claude plugin` commands, and MCP servers with `claude mcp add --scope user`.
 - It installs Serena and graphify with `uv tool install`. The graphify step also adds a short note to `~/.claude/CLAUDE.md` so Claude knows about the `/graphify` command.
 - It sets `LAST30DAYS_AUTO_CAPTURE=0` in `~/.claude/settings.json`, and the first time it changes that file it saves a copy as `settings.json.abc-backup`.
 - It does not copy my personal settings, memory files, or terminal-specific hooks.
 
+For Antigravity (`--target antigravity`), it writes only under `~/.gemini`:
+
+- It installs plugins with `agy plugin install` or `agy plugin import`, and skills with `npx skills add ... -a antigravity`, into `~/.gemini/config`.
+- It merges the four MCP servers into `~/.gemini/config/mcp_config.json`, skipping any name that is already there, and saves the first copy as `mcp_config.json.abc-backup`.
+- With `--statusline` or `--heal-hook`, it edits `~/.gemini/antigravity-cli/settings.json` or `~/.gemini/config/hooks.json`, and only when the key is not already set.
+- It never reads or writes `~/.claude`.
+
 ### Platform support
 
-I have tested the installer on macOS. On Linux and Windows, a continuous-integration workflow checks syntax and does a dry run whenever something changes, and it can run a real install on demand. Native Windows needs Git for Windows for Claude Code's Bash tool (PowerShell is the fallback), so the installer adds it.
+I have tested the Claude Code installer on macOS. The Antigravity target has only been run with stand-in commands so far, not against a real `agy` install. On Linux and Windows, a continuous-integration workflow checks syntax and does a dry run whenever something changes, and it can run a real install on demand. Native Windows needs Git for Windows for Claude Code's Bash tool (PowerShell is the fallback), so the installer adds it.
 
 ## How ABC is organized: skill teams
 
-I group tools by the kind of work I am doing, not by plugin name. Instead of remembering which skill does what, I say "Using The Research Team..." and Claude reaches for that team's members first. A team covers a kind of work, not everything installed. The general productivity tools below are not a team. They are always on and I never call them up together.
+I group tools by the kind of work I am doing, not by plugin name. Instead of remembering which skill does what, I say "Using The Research Team..." and my agent reaches for that team's members first. A team covers a kind of work, not everything installed. The general productivity tools below are not a team. They are always on and I never call them up together.
 
 ### The Research Team
 
@@ -210,7 +219,7 @@ Not a team. These are everyday tools that stay on in every session and that I us
 | example-skills | `anthropics/skills` | Anthropic's reference skill pack: algorithmic art, brand guidelines, canvas design, document co-authoring, internal comms, an MCP server builder, a skill creator, a Slack GIF creator, a theme factory, a web artifacts builder, and a Playwright-based web app tester. |
 | claude-md-management | `claude-plugins-official` | Audits and improves `CLAUDE.md` files, and revises them with lessons from a session. |
 | my-adhd-caveman | `SteinsFu/my-adhd-caveman` | A response style that puts the action first, keeps steps numbered and terse, and cuts filler. It trades fewer output tokens for a shorter chat that the next turn has to re-read. |
-| claude-mem | `thedotmack/claude-mem` | Persistent memory across sessions. It records prompts and tool calls locally and lets Claude search them later. It is opt-in: add `--with claude-mem` to the install command. See "Installing claude-mem" below. |
+| claude-mem | `thedotmack/claude-mem` | Persistent memory across sessions. It records prompts and tool calls locally and lets the agent search them later. It is opt-in: add `--with claude-mem` to the install command. See "Installing claude-mem" below. |
 
 ## Scope levels and my decisions
 
@@ -225,13 +234,15 @@ Plugin settings resolve in layers, and the more specific layer wins.
 
 Everything else stays enabled globally.
 
+These layers are a Claude Code feature. Antigravity turns plugins on and off globally only, so the same five plugins are installed there but switched off, and `node install.mjs enable-engineering --target antigravity` turns them on for every project.
+
 ## Safety
 
 - **cc-safety-net** (`kenryu42/cc-marketplace`): A pre-tool-use hook that parses each shell command before it runs and blocks destructive operations and access to secrets such as SSH keys and `.env` files. It reads what a command actually does, so wrapping a command or reordering its flags does not get around it. It is a guardrail, not a sandbox: it does not contain processes or watch network traffic.
 
 ## MCP servers
 
-Configured directly in my Claude Code setup, beyond the connectors that ship with the app:
+Configured for both Claude Code and Antigravity, beyond the connectors that ship with either app:
 
 - **context7** for current library documentation.
 - **serena** for semantic code tools.
@@ -241,12 +252,12 @@ Configured directly in my Claude Code setup, beyond the connectors that ship wit
 ## Hooks and workflow glue
 
 - **iTerm2 agent hooks:** Every Claude Code lifecycle event (session start and end, prompts, tool use, permission requests, notifications, stops) is forwarded to iTerm2's agent integration, so the terminal reflects what Claude is doing.
-- **understand-anything-heal.sh:** A SessionStart hook that checks the understand-anything plugin's dependencies and core build. Claude Code cannot install that plugin's pnpm workspace dependencies, and a plugin update replaces the versioned cache folder, so the hook rebuilds in the background when something is missing. It is silent on success and never delays session start.
-- **Status line:** `statusline-command.sh` shows the model, a shortened working directory, the git branch, and the percentage of context used.
+- **understand-anything-heal.sh:** A SessionStart hook (available on both agents with `--heal-hook`) that checks the understand-anything plugin's dependencies and core build. Claude Code cannot install that plugin's pnpm workspace dependencies, and a plugin update replaces the versioned cache folder, so the hook rebuilds in the background when something is missing. It is silent on success and never delays session start.
+- **Status line:** `statusline-command.sh` (on both agents with `--statusline`) shows the model, a shortened working directory, the git branch, and the percentage of context used.
 
 ## House rules
 
-These are written into my global `CLAUDE.md` and my memory files, so they apply in every session.
+These are written into my global Claude Code `CLAUDE.md` and my memory files, so they apply in every Claude Code session. They are personal, so ABC does not install them on either agent.
 
 - **Chat replies to me are terse.** Lead with the answer or next action, use short fragments, and number steps when there are two or more, with a maximum of five. Warnings, hedges, and anything destructive or irreversible stay in full sentences.
 - **Anything written for other people is normal prose.** Messages, emails, reports, docs, PR and commit text, artifacts, and memory files never use the terse style.
@@ -255,7 +266,7 @@ These are written into my global `CLAUDE.md` and my memory files, so they apply 
 
 ## Adding something new
 
-1. Add the marketplace, plugin, MCP server, or tool to `manifest.json`, tagged with a team. The installer reads that file and nothing else, so one edit covers all three operating systems.
+1. Add the marketplace, plugin, MCP server, or tool to `manifest.json`, tagged with a team. The installer reads that file and nothing else, so one edit covers all three operating systems. Add an `antigravity` block to the entry too (the commands to run, and a `check` for how to tell it is installed, or a `builtin` note if Antigravity needs nothing), so the Antigravity target does not skip it.
 2. Decide whether it joins a team. Only assign it when the fit is obvious from the kind of work it does, or when I say so.
 3. If it joins a team, update the skill-teams memory file so the team list stays accurate.
 4. If it adds noise outside engineering work, set `"enabledByDefault": false` on its manifest entry. The installer leaves it disabled globally, and `enable-engineering` turns it on per repository, the way I handle Superpowers and VoltAgent.
