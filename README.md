@@ -118,6 +118,20 @@ For writing, reviewing, and understanding code.
 
 Superpowers and the four VoltAgent plugins are installed at user scope but switched off there. They are switched on only in specific repositories.
 
+### The Advisory Team
+
+For reviewing a plan, a policy, or a body of work and getting recommendations back. Members read the project and report findings. Nothing is edited, published, or sent until I say so. Most of the members come from the other teams, so the team adds little to the install.
+
+| Members | Source | What they contribute |
+| --- | --- | --- |
+| architect-reviewer, surgeon-reviewer, ponder-auditor | `VoltAgent/awesome-claude-code-subagents` | Structural review, a ranked list of real problems with a ship or no-ship verdict, and a multi-pass audit that retracts false positives. |
+| sre-engineer, devops-incident-responder, security-auditor, compliance-auditor, qa-expert | `VoltAgent/awesome-claude-code-subagents` | Reliability, incident response, security, compliance, and QA perspectives. |
+| tech-lead-orchestrator, project-analyst, team-configurator, code-reviewer, code-archaeologist, documentation-specialist, performance-optimizer, api-architect | `vijaythecoder/awesome-claude-agents` | The stack-neutral agents from that collection. `tech-lead-orchestrator` splits a review into parts, sends each part to the right member, and merges the results. |
+| last30days, graphify, context7 | The Research Team | What others have said lately, a knowledge graph of the documents, and current tool documentation. |
+| archify | The Design Team | Diagrams of timelines, flows, and dependencies, so a recommendation can come with a picture. |
+
+The VoltAgent members come from the four plugins the Engineering Team already installs, so they need no extra install. The `awesome-claude-agents` set is not a plugin. I copy the stack-neutral agents into the `.claude/agents/` folder of the one repository that uses the team and leave out the framework-specific specialists. Like the Engineering Team, it is switched on per repository, not globally.
+
 ### General productivity
 
 Not a team. These are everyday tools that stay on in every session and that I use one at a time: writing, documentation, response style, and memory.
